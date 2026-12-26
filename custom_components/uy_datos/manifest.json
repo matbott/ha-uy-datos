@@ -1,0 +1,13 @@
+{
+  "domain": "uy_datos",
+  "name": "Datos Uruguay",
+  "codeowners": ["@matbott"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/matbott/ha-uy-datos/blob/main/README.md",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/matbott/ha-uy-datos/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

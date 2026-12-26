@@ -1,0 +1,7 @@
+{
+  "name": "Datos Uruguay",
+  "content_in_root": false,
+  "country": "UY",
+  "homeassistant": "2025.1.0",
+  "render_readme": true
+}

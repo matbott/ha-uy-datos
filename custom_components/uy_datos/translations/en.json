@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Uruguay Data",
+        "description": "Pick the modules to enable. The next steps ask for each module's source.",
+        "data": {
+          "modules": "Modules",
+          "update_interval": "Refresh interval (min)"
+        }
+      },
+      "inumet": {
+        "title": "INUMET",
+        "description": "Pick the station for observations and the zone for the forecast.",
+        "data": {
+          "inumet_station": "Station",
+          "inumet_zone": "Forecast zone"
+        }
+      },
+      "playas": {
+        "title": "Montevideo beaches",
+        "data": {
+          "playa": "Beach"
+        }
+      },
+      "pluviometros": {
+        "title": "Montevideo rain gauges",
+        "data": {
+          "pluviometro": "Rain gauge station"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the source; defaults are shown, you can fix it later in Options."
+    },
+    "abort": {
+      "already_configured": "Uruguay Data is already configured."
+    }
+  }
+}
