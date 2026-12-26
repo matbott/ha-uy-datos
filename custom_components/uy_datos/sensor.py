@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
@@ -55,6 +55,8 @@ class UyDatosSensor(CoordinatorEntity[UyDatosCoordinator], SensorEntity):
         module: str,
         unit: str | None = None,
         device_class: SensorDeviceClass | None = None,
+        icon: str | None = None,
+        state_class=None,
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
@@ -64,6 +66,8 @@ class UyDatosSensor(CoordinatorEntity[UyDatosCoordinator], SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
+        self._attr_icon = icon
+        self._attr_state_class = state_class
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{module}")},
             name=f"{NAME} — {module.capitalize()}",
@@ -123,10 +127,21 @@ def _inumet_serie(coordinator: UyDatosCoordinator, entry: ConfigEntry) -> dict[s
 class InumetSensor(UyDatosSensor):
     """Cada variable es un sensor; la serie horaria se usa como atributo extra."""
 
-    _attr_device_class = None
-
-    def __init__(self, coordinator, entry, key: str, name: str, unit: str | None, field: str):
-        super().__init__(coordinator, entry, key, name, MODULE_INUMET, unit)
+    def __init__(
+        self,
+        coordinator,
+        entry,
+        key: str,
+        name: str,
+        unit: str | None,
+        field: str,
+        device_class: SensorDeviceClass | None = None,
+        state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT,
+        icon: str | None = None,
+    ):
+        super().__init__(
+            coordinator, entry, key, name, MODULE_INUMET, unit, device_class, icon, state_class
+        )
         self._field = field
 
     @property
@@ -159,8 +174,28 @@ class InumetSensor(UyDatosSensor):
 class PronosticoSensor(UyDatosSensor):
     """Temp. mín/máx/estado del día para la zona configurada."""
 
-    def __init__(self, coordinator, entry, key: str, name: str, field: str | None, unit=None):
-        super().__init__(coordinator, entry, key, name, MODULE_INUMET, unit)
+    def __init__(
+        self,
+        coordinator,
+        entry,
+        key: str,
+        name: str,
+        field: str | None,
+        unit=None,
+        device_class: SensorDeviceClass | None = None,
+        icon: str | None = None,
+    ):
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            MODULE_INUMET,
+            unit,
+            device_class,
+            icon,
+            SensorStateClass.MEASUREMENT,
+        )
         self._field = field
 
     def _today(self) -> dict | None:
@@ -197,7 +232,18 @@ class PlayaSensor(UyDatosSensor):
     """Estado de la playa elegida: bandera sanitaria, color y ocupación."""
 
     def __init__(self, coordinator, entry, key: str, name: str):
-        super().__init__(coordinator, entry, key, name, MODULE_PLAYAS)
+        super().__init__(
+            coordinator, entry, key, name, MODULE_PLAYAS, icon="mdi:beach", state_class=None
+        )
+
+    @property
+    def icon(self) -> str:
+        value = self.native_value
+        if value == "apta":
+            return "mdi:beach"
+        if value == "no_apta":
+            return "mdi:beach-off"
+        return "mdi:beach"
 
     def _casilla(self) -> dict | None:
         data = (self.coordinator.data or {}).get("playas") or {}
@@ -239,7 +285,17 @@ class PluviometroSensor(UyDatosSensor):
     """Precipitación acumulada del día en la estación elegida (mm)."""
 
     def __init__(self, coordinator, entry, key: str, name: str):
-        super().__init__(coordinator, entry, key, name, MODULE_PLUVIOMETROS, unit="mm")
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            MODULE_PLUVIOMETROS,
+            unit="mm",
+            device_class=SensorDeviceClass.PRECIPITATION,
+            icon="mdi:weather-rainy",
+            state_class=SensorStateClass.TOTAL_INCREASING,
+        )
 
     def _rows(self) -> list[dict]:
         rows = (self.coordinator.data or {}).get("pluviometros") or []
@@ -271,8 +327,22 @@ class PluviometroSensor(UyDatosSensor):
 class BoyaSensor(UyDatosSensor):
     """Boya meteorológica: valores si hay datos, None si la fuente viene vacía."""
 
-    def __init__(self, coordinator, entry, key: str, name: str, variable: str, field: str, unit=None):
-        super().__init__(coordinator, entry, key, name, MODULE_BOYA, unit)
+    def __init__(
+        self,
+        coordinator,
+        entry,
+        key: str,
+        name: str,
+        variable: str,
+        field: str,
+        unit=None,
+        device_class: SensorDeviceClass | None = None,
+        icon: str | None = None,
+    ):
+        super().__init__(
+            coordinator, entry, key, name, MODULE_BOYA, unit, device_class, icon,
+            SensorStateClass.MEASUREMENT,
+        )
         self._variable = variable
         self._field = field
 
@@ -292,7 +362,17 @@ class CotizacionSensor(UyDatosSensor):
     """Compra y venta de una moneda según el BROU."""
 
     def __init__(self, coordinator, entry, key: str, name: str, moneda: str):
-        super().__init__(coordinator, entry, key, name, MODULE_COTIZACIONES, unit="UYU")
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            MODULE_COTIZACIONES,
+            unit="UYU",
+            device_class=SensorDeviceClass.MONETARY,
+            icon="mdi:cash",
+            state_class=None,
+        )
         self._moneda = moneda
 
     def _data(self) -> dict | None:
@@ -316,7 +396,16 @@ class CombustibleSensor(UyDatosSensor):
     """Precio vigente de un combustible ANCAP ($/l o $/kg)."""
 
     def __init__(self, coordinator, entry, key: str, name: str, producto: str, unit="$/l"):
-        super().__init__(coordinator, entry, key, name, MODULE_COMBUSTIBLES, unit=unit)
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            MODULE_COMBUSTIBLES,
+            unit=unit,
+            icon="mdi:gas-station",
+            state_class=None,
+        )
         self._producto = producto
 
     @property
@@ -350,18 +439,54 @@ async def async_setup_entry(
 
     if MODULE_INUMET in modules:
         entities += [
-            InumetSensor(coordinator, entry, "temp", "Temperatura", "°C", "temperatura"),
-            InumetSensor(coordinator, entry, "humedad", "Humedad", "%", "humedad"),
-            InumetSensor(coordinator, entry, "presion", "Presión", "hPa", "presion"),
-            InumetSensor(coordinator, entry, "viento", "Viento", "kn", "intViento"),
-            InumetSensor(coordinator, entry, "rafaga", "Ráfaga", "kn", "intRafaga"),
-            InumetSensor(coordinator, entry, "dir_viento", "Dirección del viento", "°", "dirViento"),
-            InumetSensor(coordinator, entry, "rocio", "Punto de rocío", "°C", "temperaturaPuntoRocio"),
-            InumetSensor(coordinator, entry, "visibilidad", "Visibilidad", "km", "visibilidad"),
-            InumetSensor(coordinator, entry, "cielo", "Cielo", None, "textotiempoPresente"),
-            PronosticoSensor(coordinator, entry, "pron_temp_max", "Pronóstico máx", "tempMax", "°C"),
-            PronosticoSensor(coordinator, entry, "pron_temp_min", "Pronóstico mín", "tempMin", "°C"),
-            PronosticoSensor(coordinator, entry, "pron_estado", "Pronóstico", None, None),
+            InumetSensor(
+                coordinator, entry, "temp", "Temperatura", "°C", "temperatura",
+                SensorDeviceClass.TEMPERATURE, icon="mdi:thermometer",
+            ),
+            InumetSensor(
+                coordinator, entry, "humedad", "Humedad", "%", "humedad",
+                SensorDeviceClass.HUMIDITY, icon="mdi:water-percent",
+            ),
+            InumetSensor(
+                coordinator, entry, "presion", "Presión", "hPa", "presion",
+                SensorDeviceClass.ATMOSPHERIC_PRESSURE, icon="mdi:gauge",
+            ),
+            InumetSensor(
+                coordinator, entry, "viento", "Viento", "kn", "intViento",
+                SensorDeviceClass.WIND_SPEED, icon="mdi:weather-windy",
+            ),
+            InumetSensor(
+                coordinator, entry, "rafaga", "Ráfaga", "kn", "intRafaga",
+                SensorDeviceClass.WIND_SPEED, icon="mdi:weather-windy-variant",
+            ),
+            InumetSensor(
+                coordinator, entry, "dir_viento", "Dirección del viento", "°", "dirViento",
+                None, icon="mdi:compass",
+            ),
+            InumetSensor(
+                coordinator, entry, "rocio", "Punto de rocío", "°C", "temperaturaPuntoRocio",
+                SensorDeviceClass.TEMPERATURE, icon="mdi:water-thermometer",
+            ),
+            InumetSensor(
+                coordinator, entry, "visibilidad", "Visibilidad", "km", "visibilidad",
+                SensorDeviceClass.DISTANCE, icon="mdi:eye",
+            ),
+            InumetSensor(
+                coordinator, entry, "cielo", "Cielo", None, "textotiempoPresente",
+                None, icon="mdi:weather-partly-cloudy", state_class=None,
+            ),
+            PronosticoSensor(
+                coordinator, entry, "pron_temp_max", "Pronóstico máx", "tempMax", "°C",
+                device_class=SensorDeviceClass.TEMPERATURE, icon="mdi:thermometer-chevron-up",
+            ),
+            PronosticoSensor(
+                coordinator, entry, "pron_temp_min", "Pronóstico mín", "tempMin", "°C",
+                device_class=SensorDeviceClass.TEMPERATURE, icon="mdi:thermometer-chevron-down",
+            ),
+            PronosticoSensor(
+                coordinator, entry, "pron_estado", "Pronóstico", None, None,
+                icon="mdi:weather-partly-cloudy",
+            ),
         ]
 
     if MODULE_PLAYAS in modules:
@@ -372,8 +497,16 @@ async def async_setup_entry(
 
     if MODULE_BOYA in modules:
         entities += [
-            BoyaSensor(coordinator, entry, "boya_oleaje", "Boya oleaje", "oleaje", "oleaje"),
-            BoyaSensor(coordinator, entry, "boya_presion", "Boya presión", "presion", "presion"),
+            BoyaSensor(
+                coordinator, entry, "boya_oleaje", "Boya oleaje", "oleaje", "oleaje",
+                icon="mdi:waves",
+            ),
+            BoyaSensor(
+                coordinator, entry, "boya_presion", "Boya presión", "presion", "presion",
+                unit="hPa",
+                device_class=SensorDeviceClass.ATMOSPHERIC_PRESSURE,
+                icon="mdi:gauge",
+            ),
         ]
 
     if MODULE_COTIZACIONES in modules:

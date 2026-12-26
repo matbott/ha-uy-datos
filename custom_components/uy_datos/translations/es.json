@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Datos Uruguay",
+        "description": "Elegí los módulos que querés habilitar. Después de este paso te pedimos la fuente de cada uno.",
+        "data": {
+          "modules": "Módulos",
+          "update_interval": "Intervalo de actualización (min)"
+        }
+      },
+      "inumet": {
+        "title": "INUMET",
+        "description": "Elegí la estación para observaciones y la zona para el pronóstico.",
+        "data": {
+          "inumet_station": "Estación",
+          "inumet_zone": "Zona de pronóstico"
+        }
+      },
+      "playas": {
+        "title": "Playas de Montevideo",
+        "data": {
+          "playa": "Playa"
+        }
+      },
+      "pluviometros": {
+        "title": "Pluviómetros de Montevideo",
+        "data": {
+          "pluviometro": "Estación pluviométrica"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se pudo consultar la fuente. Se usan valores por defecto; podés corregir más tarde desde Opciones."
+    },
+    "abort": {
+      "already_configured": "Datos Uruguay ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Datos Uruguay",
+        "data": {
+          "modules": "Módulos",
+          "update_interval": "Intervalo de actualización (min)"
+        }
+      }
+    }
+  }
+}

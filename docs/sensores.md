@@ -2,9 +2,15 @@
 
 ## INUMET (módulo `inumet`)
 
+### Entidad climate/weather
+
+| Entidad | Dato |
+|--|--|
+| `weather.datos_uruguay_clima` | Condición actual (de la estación), temperatura, presión, humedad, viento, dirección y **pronóstico diario de 7 días** de la zona elegida. Atributos: `zona`, `inicio_pronostico`, `publicado`, `pronostico_diario` (texto, vientos y subgrupos Mañana / Tarde-Noche por día). |
+
 | Entidad | Unidad | Dato |
 |--|--|--|
-| Temperatura | °C | `temperatura` de la estación elegida |
+| Temperatura | °C | `temperatura` de la estación elegida — icono `mdi:thermometer` |
 | Humedad | % | `humedad` |
 | Presión | hPa | `presion` (a nivel del mar) |
 | Viento | kn | `intViento` — **nudos** |

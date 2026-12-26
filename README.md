@@ -41,6 +41,10 @@ Opciones posteriores (módulos e intervalo) se editan desde el botón **Configur
 
 Ver `docs/sensores.md` para la lista completa y detalles de cada uno.
 
+- **Entidad `weather`** (`weather.datos_uruguay_clima`): clima actual de la estación INUMET elegida y **pronóstico diario** (7 días) de la zona configurada, compatible con el forecast de HA y con las tarjetas de clima. Los textos y vientos por mañana/tarde-noche van como atributo `pronostico_diario`.
+- Cada sensor tiene **icono MDI propio** (`mdi:thermometer`, `mdi:water-percent`, `mdi:gauge`, `mdi:weather-windy`, `mdi:beach`, `mdi:cash`, `mdi:gas-station`, …) y su `device_class`/`state_class` cuando corresponde.
+- Icono de la integración en `custom_components/uy_datos/brand/` (256 y 512 px), como pide la guía de brand assets de Home Assistant.
+
 ## Notas de las fuentes
 
 - **INUMET**: los archivos viven bajo `www.inumet.gub.uy/reportes/...` y las rutas vigentes se descubren con `android/info_recursosV5.json`; si una ruta cambia, la integración la redescubre cada 6 h. Las velocidades de viento vienen en **nudos**. La serie horaria (`datos_inumet_ui_publica.mch`) se usa como respaldo de las condiciones actuales y como atributo.
@@ -49,6 +53,21 @@ Ver `docs/sensores.md` para la lista completa y detalles de cada uno.
 - **Cotizaciones**: se parsea la tabla HTML del BROU; si cambian el markup, el sensor queda sin valor (no se rompe).
 - **Combustibles**: se parsea la tabla "Histórico precios combustibles" de ANCAP, que publica el vigente en la primera fila. El decreto mensual de PEP se publica en impo.com.uy y es otro número (precio ex planta), no el de surtidor.
 
+## Estructura (apta para HACS)
+
+```
+custom_components/uy_datos/
+  __init__.py  api.py  coordinator.py  config_flow.py  const.py
+  sensor.py  binary_sensor.py  weather.py  parsers.py
+  manifest.json  strings.json  translations/{en,es,es-419}.json
+  brand/icon.png  brand/icon@2x.png
+hacs.json
+.github/workflows/{hacs.yaml,hassfest.yml}
+docs/sensores.md
+```
+
+Cumple los requisitos de HACS para integraciones: una sola integración bajo `custom_components/`, `manifest.json` con `domain`, `documentation`, `issue_tracker`, `codeowners`, `name` y `version`, y carpeta `brand/` con `icon.png`. Workflows de validación (`hacs/action` y `hassfest`) incluidos.
+
 ## Estado
 
-Esqueleto funcional `0.1.0`: config flow con módulos, coordinador, sensores y binary sensor de alertas. Los parsers HTML (BROU/ANCAP) y la serie horaria INUMET están probados contra las respuestas reales en un host sin HA; falta validación dentro de una instancia de HA y pulir las opciones de configuración.
+`0.2.0`: config flow con módulos, coordinador, sensores con iconos, binary sensor de alertas y entidad weather con pronóstico diario. Probado en Home Assistant 2026.12 con los 6 módulos activos.
