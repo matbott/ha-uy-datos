@@ -134,7 +134,13 @@ class InumetSensor(UyDatosSensor):
         station = _inumet_station(self.coordinator, self._entry)
         if not station:
             return None
-        return station.get(self._field)
+        value = station.get(self._field)
+        if value in (None, "", "-", " "):
+            return None
+        # Los campos numéricos vienen como str; el resto (cielo) se mantiene texto.
+        if self._field not in ("textotiempoPresente",):
+            return _f(value)
+        return value
 
     @property
     def extra_state_attributes(self):

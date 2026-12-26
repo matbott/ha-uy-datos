@@ -25,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, entry, client, update_interval_from(entry)
     )
     await coordinator.async_config_entry_first_refresh()
+    _LOGGER.debug("Datos Uruguay listo (%s módulos)", ", ".join(entry.data.get("modules", [])))
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "coordinator": coordinator,

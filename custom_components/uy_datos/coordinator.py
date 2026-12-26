@@ -1,6 +1,7 @@
 """Coordinador único: consulta solo los módulos habilitados."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 
@@ -119,7 +120,7 @@ class UyDatosCoordinator(DataUpdateCoordinator):
         return data
 
     async def _fetch_inumet(self) -> dict:
-        estado, pronostico, alertas, avisos = await (
+        estado, pronostico, alertas, avisos = await asyncio.gather(
             self.client.async_get_estado_actual(),
             self.client.async_get_pronostico(),
             self.client.async_get_alertas(),

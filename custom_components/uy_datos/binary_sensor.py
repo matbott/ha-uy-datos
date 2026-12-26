@@ -13,7 +13,6 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import parse_inumet_datetime
 from .const import (
     CONF_MODULES,
     DOMAIN,
