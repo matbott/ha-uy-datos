@@ -251,7 +251,7 @@ class UyDatosConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class UyDatosOptionsFlow(config_entries.OptionsFlow):
-    """Edición de módulos e intervalo sin reconfigurar la entrada."""
+    """Edición de módulos, intervalo y fuentes (estación/zona/playa/pluviómetro)."""
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._entry = entry
@@ -261,30 +261,153 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
     ) -> config_entries.ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
+
         current = self._entry.options.get(
             CONF_MODULES, self._entry.data.get(CONF_MODULES, [])
         )
         interval = self._entry.options.get(
             CONF_UPDATE_INTERVAL, self._entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
         )
+        schema: dict[Any, Any] = {
+            vol.Required(CONF_MODULES, default=current): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(value=m, label=MODULE_LABELS[m])
+                        for m in ALL_MODULES
+                    ],
+                    multiple=True,
+                )
+            ),
+            vol.Required(CONF_UPDATE_INTERVAL, default=interval): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=5, max=120, step=5, unit_of_measurement="min"
+                )
+            ),
+        }
+
+        modules = set(current)
+        errors: dict[str, str] = {}
+
+        # --- INUMET: estación y zona ---
+        if MODULE_INUMET in modules:
+            stations, zones = FALLBACK_STATIONS, FALLBACK_ZONES
+            try:
+                stations, zones = await self._fetch_inumet_options()
+            except Exception:  # noqa: BLE001
+                errors["base"] = "cannot_connect"
+            schema[
+                vol.Required(
+                    CONF_INUMET_STATION,
+                    default=self._current(CONF_INUMET_STATION),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(
+                            value=str(item["id"]),
+                            label=f"{item['name']} ({item['id']})",
+                        )
+                        for item in stations
+                    ]
+                )
+            )
+            schema[
+                vol.Required(
+                    CONF_INUMET_ZONE,
+                    default=self._current(CONF_INUMET_ZONE),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(value=str(item["id"]), label=item["name"])
+                        for item in zones
+                    ]
+                )
+            )
+
+        # --- Playas ---
+        if MODULE_PLAYAS in modules:
+            playas = await self._playa_options()
+            schema[
+                vol.Required(
+                    CONF_PLAYA, default=self._current(CONF_PLAYA)
+                )
+            ] = selector.SelectSelector(selector.SelectSelectorConfig(options=playas))
+
+        # --- Pluviómetros ---
+        if MODULE_PLUVIOMETROS in modules:
+            pluvio = await self._pluviometro_options()
+            schema[
+                vol.Required(
+                    CONF_PLUVIOMETRO, default=self._current(CONF_PLUVIOMETRO)
+                )
+            ] = selector.SelectSelector(selector.SelectSelectorConfig(options=pluvio))
+
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_MODULES, default=current): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=[
-                                selector.SelectOptionDict(value=m, label=MODULE_LABELS[m])
-                                for m in ALL_MODULES
-                            ],
-                            multiple=True,
-                        )
-                    ),
-                    vol.Required(CONF_UPDATE_INTERVAL, default=interval): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=5, max=120, step=5, unit_of_measurement="min"
-                        )
-                    ),
-                }
-            ),
+            data_schema=vol.Schema(schema),
+            errors=errors,
         )
+
+    def _current(self, key: str):
+        """Valor actual: options primero, data después; None si no está."""
+        return self._entry.options.get(key, self._entry.data.get(key))
+
+    async def _playa_options(self) -> list[dict[str, str]]:
+        try:
+            async with aiohttp.ClientSession() as session:
+                playas = await UyDatosClient(session).async_get_playas()
+            options = [
+                {"value": str(p["id"]), "label": str(p["name"])}
+                for p in playas
+                if p.get("id") and p.get("name")
+            ]
+            if options:
+                return options
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("No se pudo leer playas: %s", err)
+        return [{"value": "pocitos", "label": "Pocitos"}]
+
+    async def _pluviometro_options(self) -> list[dict[str, str]]:
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(PLUVIOMETROS_URL, timeout=30) as response:
+                    text = await response.text()
+            seen: dict[str, str] = {}
+            for row in csv.DictReader(io.StringIO(text)):
+                key = row.get("estacion_id")
+                if key and key not in seen:
+                    seen[key] = row.get("estacion_descripcion", key)
+            options = [{"value": k, "label": v} for k, v in seen.items()]
+            if options:
+                return options
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("No se pudo leer pluviómetros: %s", err)
+        return [
+            {
+                "value": "MVD:WeatherObserved:00006",
+                "label": "Estación Meteorológica - Centro",
+            }
+        ]
+
+    async def _fetch_inumet_options(self) -> tuple[list[dict], list[dict]]:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                f"{INUMET_BASE_URL}/{INUMET_ESTADO_ACTUAL}", timeout=20
+            ) as response:
+                estado = await response.json(content_type=None)
+            async with session.get(
+                f"{INUMET_BASE_URL}/{INUMET_PRONOSTICO}", timeout=20
+            ) as response:
+                pronostico = await response.json(content_type=None)
+        stations = [
+            {"name": s.get("estacion"), "id": s.get("id")}
+            for s in estado.get("estaciones", [])
+            if s.get("estacion") and s.get("id") is not None
+        ]
+        zones: dict[int, str] = {}
+        for item in pronostico.get("items", []):
+            if item.get("zonaId") is not None:
+                zones[item["zonaId"]] = item.get("zonaLarga") or item.get("zonaCorta")
+        zone_list = [{"name": v, "id": k} for k, v in sorted(zones.items())]
+        return stations, zone_list
