@@ -130,12 +130,22 @@ class UyDatosCoordinator(DataUpdateCoordinator):
             serie = await self.client.async_get_serie_horaria()
         except UyDatosError:
             serie = {}
+        try:
+            uv_url = await self.client.async_get_uv_url()
+        except UyDatosError:
+            uv_url = None
+        try:
+            fwi = await self.client.async_get_fwi_urls()
+        except UyDatosError:
+            fwi = []
         return {
             "estado_actual": estado,
             "pronostico": pronostico,
-            "alertas": alertas,
+            "adv_gral": alertas,
             "avisos": avisos,
             "serie": serie,
+            "latest_uv_url": uv_url,
+            "fwi_candidates": fwi,
         }
 
 

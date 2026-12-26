@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 from datetime import datetime
 from time import monotonic
 from typing import Any
@@ -36,6 +37,11 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 RESOURCE_CACHE_SECONDS = 6 * 60 * 60
+
+
+def dt_util_now_local() -> datetime:
+    """Hora local UTC-3 de Uruguay (sin depender de Home Assistant)."""
+    return datetime.now(timezone(timedelta(hours=-3)))
 
 
 class UyDatosError(Exception):
@@ -155,6 +161,46 @@ class UyDatosClient:
         if not text.strip():
             return []  # la fuente existe pero hoy no publica datos
         return list(csv.DictReader(io.StringIO(text)))
+
+
+    # -- Mapas de INUMET (UV, FWI) ----------------------------------
+    async def async_get_uv_url(self) -> str | None:
+        """Última imagen del índice UV desde el listado del visualizador."""
+        data = await self._get_json(self._inumet("reportes/geonetcast/uv.json"))
+        base = f"{INUMET_BASE_URL}/reportes/geonetcast"
+        paths = [
+            p
+            for p in data.get("LES-inidice_uv", [])
+            if isinstance(p, str) and p.rsplit("/", 1)[-1].startswith("iuvmax_")
+        ] or [
+            p
+            for p in data.get("LES-inidice_uv", [])
+            if isinstance(p, str) and p.rsplit("/", 1)[-1].startswith("iuv_")
+        ]
+        if not paths:
+            return None
+        return f"{base}/{max(paths)}"
+
+    async def async_get_fwi_urls(self, days: int = 3) -> list[tuple[str, str | None]]:
+        """URLs candidatas de FWI_YYYY_MM_DD.png desde el día de hoy hacia atrás."""
+        today = dt_util_now_local()
+        out: list[tuple[str, str | None]] = []
+        for offset in range(days):
+            day = today - timedelta(days=offset)
+            name = day.strftime("FWI_%Y_%m_%d.png")
+            url = self._inumet(f"reportes/fwi/{name}")
+            exists = await self._url_exists(url)
+            out.append((day.strftime("%Y-%m-%d"), url if exists else None))
+        return out
+
+    async def _url_exists(self, url: str, timeout: int = 15) -> bool:
+        try:
+            async with self._session.head(
+                url, timeout=aiohttp.ClientTimeout(total=timeout), allow_redirects=True
+            ) as response:
+                return response.status == 200
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return False
 
     # -- Cotizaciones (BROU) ----------------------------------------
     async def async_get_cotizaciones(self) -> dict[str, dict[str, float | None]]:

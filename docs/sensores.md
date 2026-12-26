@@ -27,6 +27,22 @@ Atributos extra en los sensores INUMET: `serie_horaria` (últimas 3 marcas por v
 
 > El binary sensor de alertas es nacional por ahora: informa las advertencias vigentes y lista las zonas afectadas, pero no filtra por la localidad de tu casa.
 
+## Imágenes (módulo `inumet`)
+
+| Entidad | Icono | Fuente |
+|--|--|--|
+| `image.datos_uruguay_inumet_mapa_de_alertas` | `mdi:alert-outline` | `mapaMergeNombreImagen` en `pathImagen` de `advGral.mch`; si no hay advertencias, mapa estático base |
+| `image.datos_uruguay_inumet_mapa_de_indice_uv` | `mdi:sun-wireless-outline` | `reportes/geonetcast/uv.json` → última `iuvmax_*.webp` |
+| `image.datos_uruguay_inumet_mapa_de_peligro_de_incendio_fwi` | `mdi:fire` | `reportes/fwi/FWI_YYYY_MM_DD.png` (hoy, ayer, anteayer: el día en curso puede faltar) |
+
+## Sensores binarios adicionales
+
+| Entidad | Estado | Atributos |
+|--|--|--|
+| `binary_sensor.datos_uruguay_inumet_alerta_me_afecta` | `on` si el punto del hogar cae dentro de un polígono de advertencia | `fenomenos`, `detalle` (fenómeno, probabilidad, vigencia, descripción, departamentos), `coordenadas_hogar` |
+
+Coordenadas del hogar = `latitude`/`longitude` de la configuración de HA. `afectado` también aparece como atributo del binario nacional.
+
 ## Playas (módulo `playas`)
 
 | Entidad | Estado | Atributos |

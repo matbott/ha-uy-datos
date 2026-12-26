@@ -45,6 +45,41 @@ Ver `docs/sensores.md` para la lista completa y detalles de cada uno.
 - Cada sensor tiene **icono MDI propio** (`mdi:thermometer`, `mdi:water-percent`, `mdi:gauge`, `mdi:weather-windy`, `mdi:beach`, `mdi:cash`, `mdi:gas-station`, …) y su `device_class`/`state_class` cuando corresponde.
 - Icono de la integración en `custom_components/uy_datos/brand/` (256 y 512 px), como pide la guía de brand assets de Home Assistant.
 
+## Mapas e imagen
+
+Con el módulo INUMET se crean tres entidades `image`, actualizadas con el coordinador:
+
+| Entidad | Imagen |
+|--|--|
+| `image.datos_uruguay_inumet_mapa_de_alertas` | Mapa de advertencias vigente (imagen que publica INUMET en `advGral.mch`/`avisoGral.mch`); sin advertencias cae a un mapa base limpio |
+| `image.datos_uruguay_inumet_mapa_de_indice_uv` | Último mapa UV del visualizador de INUMET (`iuvmax_*`) |
+| `image.datos_uruguay_inumet_mapa_de_peligro_de_incendio_fwi` | `FWI_YYYY_MM_DD.png` del día en curso o del último disponible |
+
+## ¿Me afecta la advertencia?
+
+El `binary_sensor` **"Alerta me afecta"** evalúa con geometría (ray-casting) si las coordenadas del hogar (configuración de HA) caen dentro de algún polígono `coordsPoligonos` de las advertencias vigentes. Se activa solo cuando la alerta realmente cubre tu zona, no con cualquier alerta nacional.
+
+```yaml
+automation:
+  - alias: Inumet alerta me afecta
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.datos_uruguay_inumet_alerta_me_afecta
+        to: "on"
+    action:
+      - service: notify.telegram
+        data:
+          message: >-
+            ⚠️ Alerta INUMET: {{ state_attr('binary_sensor.datos_uruguay_inumet_alerta_me_afecta','fenomenos') | join(', ') }}
+            {{ state_attr('binary_sensor.datos_uruguay_inumet_alerta_me_afecta','detalle') }}
+          data:
+            photo:
+              url: /api/image_proxy/image.datos_uruguay_inumet_mapa_de_alertas
+              caption: Mapa de alertas vigente
+```
+
+El atributo `fenomenos_afectados` del binario nacional y `detalle` del binario "me afecta" traen fenómeno, probabilidad, vigencia, descripción y departamentos.
+
 ## Notas de las fuentes
 
 - **INUMET**: los archivos viven bajo `www.inumet.gub.uy/reportes/...` y las rutas vigentes se descubren con `android/info_recursosV5.json`; si una ruta cambia, la integración la redescubre cada 6 h. Las velocidades de viento vienen en **nudos**. La serie horaria (`datos_inumet_ui_publica.mch`) se usa como respaldo de las condiciones actuales y como atributo.
