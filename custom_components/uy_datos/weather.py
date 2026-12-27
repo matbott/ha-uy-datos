@@ -204,8 +204,8 @@ class UyDatosWeather(CoordinatorEntity[UyDatosCoordinator], WeatherEntity):
 
     def _handle_coordinator_update(self) -> None:
         """Reenvía el forecast a los suscriptores cuando cambian los datos."""
-        self.async_update_listeners()
         super()._handle_coordinator_update()
+        self.hass.async_create_task(self.async_update_listeners(None))
 
     async def async_forecast_daily(self) -> list[Forecast] | None:
         """Pronóstico diario estándar de HA (día, temp máx/mín y condición)."""
