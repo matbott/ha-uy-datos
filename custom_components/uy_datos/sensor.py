@@ -294,6 +294,67 @@ class PlayaSensor(UyDatosSensor):
         }
 
 
+class PlayaDetalleSensor(UyDatosSensor):
+    """Resumen legible del estado de la playa (texto en el estado, todo el detalle)."""
+
+    def __init__(self, coordinator, entry, key: str, name: str):
+        super().__init__(
+            coordinator, entry, key, name, MODULE_PLAYAS, icon="mdi:beach", state_class=None
+        )
+
+    def _casilla(self) -> dict | None:
+        data = (self.coordinator.data or {}).get("playas") or {}
+        playa = self._entry.data.get(CONF_PLAYA) or self._entry.options.get(CONF_PLAYA)
+        for feature in data.get("features") or []:
+            props = feature.get("properties") or {}
+            if str(props.get("beach", "")).lower() == str(playa).lower():
+                return props
+        return None
+
+    @property
+    def native_value(self) -> str | None:
+        c = self._casilla()
+        if not c:
+            return None
+        apta = str(c.get("healthFlag", "")).lower() != "true"
+        color = {
+            "green": "verde",
+            "yellow": "amarilla",
+            "red": "roja",
+            "black": "negra",
+            "noData": "sin dato",
+        }.get(str(c.get("safetyFlag") or "").lower(), "sin dato")
+        causa = c.get("healthFlagCauseDesc") or ""
+        if apta:
+            return f"Apta · bandera {color}"
+        return f"No apta · {causa} · bandera {color}" if causa else f"No apta · bandera {color}"
+
+    @property
+    def extra_state_attributes(self):
+        c = self._casilla()
+        if not c:
+            return None
+        return {
+            "playa": c.get("beachName"),
+            "casilla": c.get("name"),
+            "apta": str(c.get("healthFlag", "")).lower() != "true",
+            "causa": c.get("healthFlagCauseDesc") or None,
+            "detalle": c.get("healthFlagCauseLongDesc") or None,
+            "vence": c.get("healthFlagExpiration"),
+            "bandera_color": {
+                "green": "verde",
+                "yellow": "amarilla",
+                "red": "roja",
+                "black": "negra",
+                "noData": "sin dato",
+            }.get(str(c.get("safetyFlag") or "").lower(), None),
+            "bandera_vence": c.get("safetyFlagExpiration"),
+            "ocupacion": c.get("occupationIndex"),
+            "direccion": c.get("address"),
+            "link": c.get("beachLink"),
+        }
+
+
 class PluviometroSensor(UyDatosSensor):
     """Precipitación acumulada del día en la estación elegida (mm)."""
 
@@ -504,6 +565,9 @@ async def async_setup_entry(
 
     if MODULE_PLAYAS in modules:
         entities.append(PlayaSensor(coordinator, entry, "playa_estado", "Playa"))
+        entities.append(
+            PlayaDetalleSensor(coordinator, entry, "playa_detalle", "Estado de la playa")
+        )
 
     if MODULE_PLUVIOMETROS in modules:
         entities.append(PluviometroSensor(coordinator, entry, "pluvio_total", "Lluvia del día"))
