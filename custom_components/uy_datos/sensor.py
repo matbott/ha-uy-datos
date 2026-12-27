@@ -268,16 +268,29 @@ class PlayaSensor(UyDatosSensor):
         casilla = self._casilla()
         if not casilla:
             return None
+        safety = str(casilla.get("safetyFlag") or "").lower()
+        color_bandera = {
+            "green": "verde",
+            "yellow": "amarilla",
+            "red": "roja",
+            "black": "negra",
+            "noData": "sin dato",
+        }.get(safety, safety or None)
         return {
             "playa": casilla.get("beachName"),
             "casilla": casilla.get("name"),
-            "causa": casilla.get("healthFlagCauseDesc"),
-            "detalle": casilla.get("healthFlagCauseLongDesc"),
+            "apta": str(casilla.get("healthFlag", "")).lower() != "true",
+            "causa": casilla.get("healthFlagCauseDesc") or None,
+            "detalle": casilla.get("healthFlagCauseLongDesc") or None,
             "vence": casilla.get("healthFlagExpiration"),
-            "bandera_color": casilla.get("safetyFlag"),
+            # Color de la bandera de prevención (verde/amarilla/roja/negra)
+            "bandera_color": color_bandera,
+            "bandera_raw": safety or None,
+            "bandera_vence": casilla.get("safetyFlagExpiration"),
             "ocupacion": casilla.get("occupationIndex"),
-            "ocupacion_desc": casilla.get("occupationIndexDesc"),
+            "ocupacion_desc": casilla.get("occupationIndexDesc") or None,
             "direccion": casilla.get("address"),
+            "link": casilla.get("beachLink"),
         }
 
 
