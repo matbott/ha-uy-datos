@@ -104,7 +104,7 @@ class UyDatosWeather(CoordinatorEntity[UyDatosCoordinator], WeatherEntity):
 
     def _station(self) -> dict | None:
         estado = self._inumet().get("estado_actual") or {}
-        station_id = self._entry.data.get(CONF_INUMET_STATION) or self._entry.options.get(
+        station_id = self._entry.options.get(CONF_INUMET_STATION) or self._entry.data.get(
             CONF_INUMET_STATION
         )
         for item in estado.get("estaciones", []):
@@ -113,7 +113,7 @@ class UyDatosWeather(CoordinatorEntity[UyDatosCoordinator], WeatherEntity):
         return None
 
     def _zone_id(self) -> str | None:
-        zone = self._entry.data.get(CONF_INUMET_ZONE) or self._entry.options.get(
+        zone = self._entry.options.get(CONF_INUMET_ZONE) or self._entry.data.get(
             CONF_INUMET_ZONE
         )
         return str(zone) if zone else None

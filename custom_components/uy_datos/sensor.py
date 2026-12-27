@@ -93,7 +93,7 @@ def _inumet_station(coordinator: UyDatosCoordinator, entry: ConfigEntry) -> dict
     data = coordinator.data or {}
     inumet = data.get("inumet") or {}
     estado = inumet.get("estado_actual") or {}
-    station_id = entry.data.get(CONF_INUMET_STATION) or entry.options.get(CONF_INUMET_STATION)
+    station_id = entry.options.get(CONF_INUMET_STATION) or entry.data.get(CONF_INUMET_STATION)
     for item in estado.get("estaciones", []):
         if str(item.get("id")) == str(station_id):
             return item
@@ -107,7 +107,7 @@ def _inumet_serie(coordinator: UyDatosCoordinator, entry: ConfigEntry) -> dict[s
     serie = inumet.get("serie") or {}
     if not serie:
         return {}
-    station_id = str(entry.data.get(CONF_INUMET_STATION) or entry.options.get(CONF_INUMET_STATION))
+    station_id = str(entry.options.get(CONF_INUMET_STATION) or entry.data.get(CONF_INUMET_STATION))
     stations = serie.get("estaciones", [])
     idx = next(
         (i for i, s in enumerate(stations) if str(s.get("id")) == station_id),
@@ -201,7 +201,7 @@ class PronosticoSensor(UyDatosSensor):
     def _today(self) -> dict | None:
         inumet = (self.coordinator.data or {}).get("inumet") or {}
         pronostico = inumet.get("pronostico") or {}
-        zone = str(self._entry.data.get("inumet_zone") or self._entry.options.get("inumet_zone") or "")
+        zone = str(self._entry.options.get("inumet_zone") or self._entry.data.get("inumet_zone") or "")
         for item in pronostico.get("items", []):
             if str(item.get("zonaId")) == zone and item.get("diaMasN") == 0:
                 return item
@@ -247,7 +247,7 @@ class PlayaSensor(UyDatosSensor):
 
     def _casilla(self) -> dict | None:
         data = (self.coordinator.data or {}).get("playas") or {}
-        playa = self._entry.data.get(CONF_PLAYA) or self._entry.options.get(CONF_PLAYA)
+        playa = self._entry.options.get(CONF_PLAYA) or self._entry.data.get(CONF_PLAYA)
         features = data.get("features") or []
         for feature in features:
             props = feature.get("properties") or {}
@@ -304,7 +304,7 @@ class PlayaDetalleSensor(UyDatosSensor):
 
     def _casilla(self) -> dict | None:
         data = (self.coordinator.data or {}).get("playas") or {}
-        playa = self._entry.data.get(CONF_PLAYA) or self._entry.options.get(CONF_PLAYA)
+        playa = self._entry.options.get(CONF_PLAYA) or self._entry.data.get(CONF_PLAYA)
         for feature in data.get("features") or []:
             props = feature.get("properties") or {}
             if str(props.get("beach", "")).lower() == str(playa).lower():
@@ -373,7 +373,7 @@ class PluviometroSensor(UyDatosSensor):
 
     def _rows(self) -> list[dict]:
         rows = (self.coordinator.data or {}).get("pluviometros") or []
-        station = self._entry.data.get(CONF_PLUVIOMETRO) or self._entry.options.get(CONF_PLUVIOMETRO)
+        station = self._entry.options.get(CONF_PLUVIOMETRO) or self._entry.data.get(CONF_PLUVIOMETRO)
         return [r for r in rows if r.get("estacion_id") == station]
 
     @property
