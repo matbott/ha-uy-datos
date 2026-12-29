@@ -550,6 +550,30 @@ class CombustibleSensor(UyDatosSensor):
         }
 
 
+# Descripción legible de cada serie de datosUruguay (atributo "descripcion")
+UTE_DESCRIPTIONS = {
+    "trdh_offpeak": "Tarifa Residencial Doble Horaria — fuera de punta",
+    "trdh_peak": "Tarifa Residencial Doble Horaria — punta",
+    "trs_tier1": "Tarifa Residencial Simple — tramo 1 (hasta 100 kWh)",
+    "trs_tier2": "Tarifa Residencial Simple — tramo 2 (101 a 200 kWh)",
+    "trs_tier3": "Tarifa Residencial Simple — tramo 3 (más de 200 kWh)",
+    "trth_flat": "Tarifa Residencial Triple Horaria — horario plano",
+    "trth_peak": "Tarifa Residencial Triple Horaria — punta",
+    "trth_valley": "Tarifa Residencial Triple Horaria — valle",
+}
+DESCRIPCIONES = {
+    MODULE_TARIFAS_UTE: UTE_DESCRIPTIONS,
+    MODULE_PEAJES: {
+        "basica": "Peaje — tarifa básica",
+        "sucive": "Peaje — tarifa SUCIVE",
+        "telepeaje": "Peaje — tarifa de telepeaje",
+    },
+    MODULE_SUPERGAS: {
+        "supergas": "Supergás — precio de venta al público (ANCAP)",
+    },
+}
+
+
 class DatoUySensor(UyDatosSensor):
     """Precio/tarifa de una serie de datosUruguay (supergás, peajes, UTE)."""
 
@@ -601,6 +625,7 @@ class DatoUySensor(UyDatosSensor):
             "anterior": row.get("previous"),
             "anterior_fecha": row.get("previous_date"),
             "serie": self._series,
+            "descripcion": DESCRIPCIONES.get(self._module, {}).get(self._series),
             "unidad": meta.get("unit"),
             "frecuencia": meta.get("frequency"),
             "actualizado": meta.get("last_updated"),
