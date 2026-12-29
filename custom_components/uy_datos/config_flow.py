@@ -6,11 +6,11 @@ import io
 import logging
 from typing import Any
 
-import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import UyDatosClient
 from .const import (
@@ -162,8 +162,8 @@ class UyDatosConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         options: list[dict[str, str]] = []
         try:
-            async with aiohttp.ClientSession() as session:
-                playas = await UyDatosClient(session).async_get_playas()
+            session = async_get_clientsession(self.hass)
+            playas = await UyDatosClient(session).async_get_playas()
             options = [
                 {"value": str(p["id"]), "label": str(p["name"])}
                 for p in playas
@@ -200,9 +200,10 @@ class UyDatosConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         options: list[dict[str, str]] = []
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(PLUVIOMETROS_URL, timeout=30) as response:
-                    text = await response.text()
+            async with async_get_clientsession(self.hass).get(
+                PLUVIOMETROS_URL, timeout=30
+            ) as response:
+                text = await response.text()
             seen: dict[str, str] = {}
             for row in csv.DictReader(io.StringIO(text)):
                 key = row.get("estacion_id")
@@ -232,15 +233,15 @@ class UyDatosConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _fetch_inumet_options(self) -> tuple[list[dict], list[dict]]:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                f"{INUMET_BASE_URL}/{INUMET_ESTADO_ACTUAL}", timeout=20
-            ) as response:
-                estado = await response.json(content_type=None)
-            async with session.get(
-                f"{INUMET_BASE_URL}/{INUMET_PRONOSTICO}", timeout=20
-            ) as response:
-                pronostico = await response.json(content_type=None)
+        session = async_get_clientsession(self.hass)
+        async with session.get(
+            f"{INUMET_BASE_URL}/{INUMET_ESTADO_ACTUAL}", timeout=20
+        ) as response:
+            estado = await response.json(content_type=None)
+        async with session.get(
+            f"{INUMET_BASE_URL}/{INUMET_PRONOSTICO}", timeout=20
+        ) as response:
+            pronostico = await response.json(content_type=None)
         stations = [
             {"name": s.get("estacion"), "id": s.get("id")}
             for s in estado.get("estaciones", [])
@@ -259,18 +260,46 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._entry = entry
+        self._data: dict[str, Any] = {}
+
+    def _current_modules(self) -> list[str]:
+        return list(
+            self._entry.options.get(CONF_MODULES, self._entry.data.get(CONF_MODULES, []))
+        )
+
+    def _need_followup(self, modules: set[str]) -> bool:
+        """Módulos recién habilitados a los que les falta elegir su fuente."""
+        for module, key in (
+            (MODULE_INUMET, CONF_INUMET_STATION),
+            (MODULE_PLAYAS, CONF_PLAYA),
+            (MODULE_PLUVIOMETROS, CONF_PLUVIOMETRO),
+        ):
+            if module not in modules:
+                continue
+            if self._data.get(key) not in (None, "") or self._current(key) not in (
+                None,
+                "",
+            ):
+                continue
+            return True
+        return False
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            self._data = dict(user_input)
+            modules = set(self._data.get(CONF_MODULES, []))
+            # Si se habilitaron módulos que aún no tienen fuente elegida,
+            # pedirla ahora (evita sensores no disponibles hasta reabrir).
+            if self._need_followup(modules):
+                return await self._async_step_sources(modules)
+            return self.async_create_entry(title="", data=self._data)
 
-        current = self._entry.options.get(
-            CONF_MODULES, self._entry.data.get(CONF_MODULES, [])
-        )
+        current = self._current_modules()
         interval = self._entry.options.get(
-            CONF_UPDATE_INTERVAL, self._entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+            CONF_UPDATE_INTERVAL,
+            self._entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
         )
         schema: dict[Any, Any] = {
             vol.Required(CONF_MODULES, default=current): selector.SelectSelector(
@@ -282,29 +311,63 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
                     multiple=True,
                 )
             ),
-            vol.Required(CONF_UPDATE_INTERVAL, default=interval): selector.NumberSelector(
+            vol.Required(
+                CONF_UPDATE_INTERVAL, default=interval
+            ): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=5, max=120, step=5, unit_of_measurement="min"
                 )
             ),
         }
-
+        # Fuentes de los módulos ya configurados (se pueden cambiar acá mismo).
         modules = set(current)
         errors: dict[str, str] = {}
-
-        # --- INUMET: estación y zona ---
-        if MODULE_INUMET in modules:
-            stations, zones = FALLBACK_STATIONS, FALLBACK_ZONES
-            try:
-                stations, zones = await self._fetch_inumet_options()
-            except Exception:  # noqa: BLE001
-                errors["base"] = "cannot_connect"
-            schema[
-                vol.Required(
-                    CONF_INUMET_STATION,
-                    default=self._current(CONF_INUMET_STATION),
+        if MODULE_INUMET in modules and self._current(CONF_INUMET_STATION) not in (None, ""):
+            schema.update(await self._source_fields_inumet(errors))
+        if MODULE_PLAYAS in modules and self._current(CONF_PLAYA) not in (None, ""):
+            schema[vol.Required(CONF_PLAYA, default=self._current(CONF_PLAYA))] = (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=await self._playa_options())
                 )
+            )
+        if MODULE_PLUVIOMETROS in modules and self._current(CONF_PLUVIOMETRO) not in (None, ""):
+            schema[
+                vol.Required(CONF_PLUVIOMETRO, default=self._current(CONF_PLUVIOMETRO))
             ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(options=await self._pluviometro_options())
+            )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+        )
+
+    async def async_step_sources(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Paso de seguimiento: fuentes de los módulos recién habilitados."""
+        modules = set(self._data.get(CONF_MODULES, []))
+        if user_input is not None:
+            self._data.update(user_input)
+            return self.async_create_entry(title="", data=self._data)
+        return await self._async_step_sources(modules)
+
+    async def _source_fields_inumet(self, errors: dict[str, str]) -> dict[Any, Any]:
+        stations, zones = FALLBACK_STATIONS, FALLBACK_ZONES
+        try:
+            stations, zones = await self._fetch_inumet_options()
+        except Exception:  # noqa: BLE001
+            errors["base"] = "cannot_connect"
+        default_station = self._current(CONF_INUMET_STATION)
+        default_zone = self._current(CONF_INUMET_ZONE)
+        station_req = vol.Required(CONF_INUMET_STATION)
+        if default_station not in (None, ""):
+            station_req = vol.Required(CONF_INUMET_STATION, default=str(default_station))
+        zone_req = vol.Required(CONF_INUMET_ZONE)
+        if default_zone not in (None, ""):
+            zone_req = vol.Required(CONF_INUMET_ZONE, default=str(default_zone))
+        return {
+            station_req: selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[
                         selector.SelectOptionDict(
@@ -314,41 +377,53 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
                         for item in stations
                     ]
                 )
-            )
-            schema[
-                vol.Required(
-                    CONF_INUMET_ZONE,
-                    default=self._current(CONF_INUMET_ZONE),
-                )
-            ] = selector.SelectSelector(
+            ),
+            zone_req: selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[
                         selector.SelectOptionDict(value=str(item["id"]), label=item["name"])
                         for item in zones
                     ]
                 )
+            ),
+        }
+
+    async def _async_step_sources(
+        self, modules: set[str]
+    ) -> config_entries.ConfigFlowResult:
+        schema: dict[Any, Any] = {}
+        errors: dict[str, str] = {}
+
+        if (
+            MODULE_INUMET in modules
+            and self._data.get(CONF_INUMET_STATION) in (None, "")
+            and self._current(CONF_INUMET_STATION) in (None, "")
+        ):
+            schema.update(await self._source_fields_inumet(errors))
+
+        if (
+            MODULE_PLAYAS in modules
+            and self._data.get(CONF_PLAYA) in (None, "")
+            and self._current(CONF_PLAYA) in (None, "")
+        ):
+            schema[vol.Required(CONF_PLAYA)] = selector.SelectSelector(
+                selector.SelectSelectorConfig(options=await self._playa_options())
             )
 
-        # --- Playas ---
-        if MODULE_PLAYAS in modules:
-            playas = await self._playa_options()
-            schema[
-                vol.Required(
-                    CONF_PLAYA, default=self._current(CONF_PLAYA)
-                )
-            ] = selector.SelectSelector(selector.SelectSelectorConfig(options=playas))
+        if (
+            MODULE_PLUVIOMETROS in modules
+            and self._data.get(CONF_PLUVIOMETRO) in (None, "")
+            and self._current(CONF_PLUVIOMETRO) in (None, "")
+        ):
+            schema[vol.Required(CONF_PLUVIOMETRO)] = selector.SelectSelector(
+                selector.SelectSelectorConfig(options=await self._pluviometro_options())
+            )
 
-        # --- Pluviómetros ---
-        if MODULE_PLUVIOMETROS in modules:
-            pluvio = await self._pluviometro_options()
-            schema[
-                vol.Required(
-                    CONF_PLUVIOMETRO, default=self._current(CONF_PLUVIOMETRO)
-                )
-            ] = selector.SelectSelector(selector.SelectSelectorConfig(options=pluvio))
+        if not schema:
+            return self.async_create_entry(title="", data=self._data)
 
         return self.async_show_form(
-            step_id="init",
+            step_id="sources",
             data_schema=vol.Schema(schema),
             errors=errors,
         )
@@ -359,8 +434,8 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
 
     async def _playa_options(self) -> list[dict[str, str]]:
         try:
-            async with aiohttp.ClientSession() as session:
-                playas = await UyDatosClient(session).async_get_playas()
+            session = async_get_clientsession(self.hass)
+            playas = await UyDatosClient(session).async_get_playas()
             options = [
                 {"value": str(p["id"]), "label": str(p["name"])}
                 for p in playas
@@ -374,9 +449,10 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
 
     async def _pluviometro_options(self) -> list[dict[str, str]]:
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(PLUVIOMETROS_URL, timeout=30) as response:
-                    text = await response.text()
+            async with async_get_clientsession(self.hass).get(
+                PLUVIOMETROS_URL, timeout=30
+            ) as response:
+                text = await response.text()
             seen: dict[str, str] = {}
             for row in csv.DictReader(io.StringIO(text)):
                 key = row.get("estacion_id")
@@ -395,15 +471,15 @@ class UyDatosOptionsFlow(config_entries.OptionsFlow):
         ]
 
     async def _fetch_inumet_options(self) -> tuple[list[dict], list[dict]]:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                f"{INUMET_BASE_URL}/{INUMET_ESTADO_ACTUAL}", timeout=20
-            ) as response:
-                estado = await response.json(content_type=None)
-            async with session.get(
-                f"{INUMET_BASE_URL}/{INUMET_PRONOSTICO}", timeout=20
-            ) as response:
-                pronostico = await response.json(content_type=None)
+        session = async_get_clientsession(self.hass)
+        async with session.get(
+            f"{INUMET_BASE_URL}/{INUMET_ESTADO_ACTUAL}", timeout=20
+        ) as response:
+            estado = await response.json(content_type=None)
+        async with session.get(
+            f"{INUMET_BASE_URL}/{INUMET_PRONOSTICO}", timeout=20
+        ) as response:
+            pronostico = await response.json(content_type=None)
         stations = [
             {"name": s.get("estacion"), "id": s.get("id")}
             for s in estado.get("estaciones", [])

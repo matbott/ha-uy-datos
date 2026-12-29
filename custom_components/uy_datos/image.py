@@ -210,8 +210,10 @@ class UyDatosImage(CoordinatorEntity[UyDatosCoordinator], ImageEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        # Si cambió la URL, ImageEntity debe volver a descargarla.
+        # Si cambió la URL, ImageEntity debe volver a descargarla: descarta la
+        # imagen cacheada (self._cached_image) además de refrescar la fecha.
         if self.image_url != getattr(self, "_cached_url", None):
             self._cached_url = self.image_url
+            self._cached_image = None
             self._attr_image_last_updated = self.image_last_updated
         super()._handle_coordinator_update()

@@ -36,5 +36,30 @@
     "abort": {
       "already_configured": "Uruguay Data is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Uruguay Data options",
+        "description": "Pick the modules to enable and how often to refresh.",
+        "data": {
+          "modules": "Modules",
+          "update_interval": "Refresh interval (min)"
+        }
+      },
+      "sources": {
+        "title": "Sources for new modules",
+        "description": "Choose the source for the modules you just enabled (you can change it later).",
+        "data": {
+          "inumet_station": "Station",
+          "inumet_zone": "Forecast zone",
+          "playa": "Beach",
+          "pluviometro": "Rain gauge station"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the source; defaults are shown, you can fix it later."
+    }
   }
 }

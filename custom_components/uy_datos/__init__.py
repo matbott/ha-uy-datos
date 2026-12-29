@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import logging
 
-import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import UyDatosClient
 from .const import DOMAIN, VERSION
@@ -19,7 +19,7 @@ PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.WEATHER, Platform
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Configura la integración y crea el coordinador."""
-    session = aiohttp.ClientSession()
+    session = async_get_clientsession(hass)
     client = UyDatosClient(session)
     coordinator = UyDatosCoordinator(
         hass, entry, client, update_interval_from(entry)
@@ -40,12 +40,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Descarga la entrada y cierra la sesión HTTP."""
+    """Descarga la entrada (la sesión HTTP pertenece a HA, no se cierra)."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        data = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
-        if data and data.get("session"):
-            await data["session"].close()
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     return unload_ok
 
 

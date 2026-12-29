@@ -41,11 +41,25 @@
     "step": {
       "init": {
         "title": "Opciones de Datos Uruguay",
+        "description": "Elegí los módulos a habilitar y cada cuánto actualizar.",
         "data": {
           "modules": "Módulos",
           "update_interval": "Intervalo de actualización (min)"
         }
+      },
+      "sources": {
+        "title": "Fuentes de los módulos nuevos",
+        "description": "Elegí la fuente de los módulos que acabás de habilitar (podés cambiarla después).",
+        "data": {
+          "inumet_station": "Estación",
+          "inumet_zone": "Zona de pronóstico",
+          "playa": "Playa",
+          "pluviometro": "Pluviómetro"
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "No se pudo consultar la fuente; se muestran valores por defecto, podés corregirlo después."
     }
   }
 }
