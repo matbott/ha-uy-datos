@@ -772,11 +772,11 @@ async def async_setup_entry(
     if MODULE_COTIZACIONES in modules:
         entities += [
             # venta (entidad histórica) + compra, separadas
-            CotizacionSensor(coordinator, entry, "dolar", "Dólar", "Dólar", "venta"),
+            CotizacionSensor(coordinator, entry, "dolar", "Dólar venta", "Dólar", "venta"),
             CotizacionSensor(coordinator, entry, "dolar_compra", "Dólar compra", "Dólar", "compra"),
-            CotizacionSensor(coordinator, entry, "euro", "Euro", "Euro", "venta"),
+            CotizacionSensor(coordinator, entry, "euro", "Euro venta", "Euro", "venta"),
             CotizacionSensor(coordinator, entry, "euro_compra", "Euro compra", "Euro", "compra"),
-            CotizacionSensor(coordinator, entry, "ui", "Unidad Indexada", "Unidad Indexada", "venta"),
+            CotizacionSensor(coordinator, entry, "ui", "Unidad Indexada venta", "Unidad Indexada", "venta"),
         ]
 
     if MODULE_COMBUSTIBLES in modules:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "uy_datos"
 NAME = "Datos Uruguay"
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 MANUFACTURER = "matbott & 🤖"
 
 # Módulos (se habilitan en el config flow)
