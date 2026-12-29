@@ -12,6 +12,10 @@ Integración personalizada que reúne **datos públicos de Uruguay** en un solo 
 | **Boya** | `ckan-data.montevideo.gub.uy/vistas/boya_*` | Oleaje, presión, precipitación y corriente de la boya meteorológica | no |
 | **Cotizaciones** | `www.brou.com.uy/cotizaciones` | Dólar, Euro, Unidad Indexada (compra/venta) | no |
 | **Combustibles** | `www.ancap.com.uy` (histórico oficial) | Súper 95, Premium 97, Gasoil 50S/10S vigentes | no |
+| **Supergás** | `datosuruguay.com/api/v1/lpg-prices` (ANCAP) | Precio del supergás $/kg | no |
+| **Peajes** | `datosuruguay.com/api/v1/toll-prices` (MTOP) | Básica, SUCIVE, telepeaje ($) | no |
+| **Tarifas UTE** | `datosuruguay.com/api/v1/electricity-tariffs` (UTE) | 8 tarifas residenciales $/kWh (TRDH/TRS/TRTH) | no |
+| **Novedades** | `datosuruguay.com/api/v1/updates` | Última novedad (título en el estado) + resumen, link, tema y lista de las últimas 10 | no |
 
 ## Instalación
 
@@ -87,6 +91,10 @@ El atributo `fenomenos_afectados` del binario nacional y `detalle` del binario "
 - **Boya**: los CSV existen en el catálogo pero pueden venir **vacíos** (así estaban al construir la integración). Los sensores quedan como no disponibles hasta que la fuente publique.
 - **Cotizaciones**: se parsea la tabla HTML del BROU; si cambian el markup, el sensor queda sin valor (no se rompe).
 - **Combustibles**: se parsea la tabla "Histórico precios combustibles" de ANCAP, que publica el vigente en la primera fila. El decreto mensual de PEP se publica en impo.com.uy y es otro número (precio ex planta), no el de surtidor.
+
+## Atribución de fuentes
+
+Cada entidad expone `fuente` y `fuente_url` (p. ej. `INUMET (inumet.gub.uy)`, `Banco República (brou.com.uy)`, `datosUruguay.com (ANCAP)`). Los módulos que usan la API de [datosUruguay](https://datosuruguay.com/api) (supergás, peajes, tarifas UTE y novedades) incluyen además `atribucion: "Datos de datosUruguay.com"`, como pide su licencia CC BY 4.0.
 
 ## Estructura (apta para HACS)
 

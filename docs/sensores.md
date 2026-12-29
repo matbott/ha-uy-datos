@@ -79,3 +79,40 @@ Si el CSV viene vacío (situación actual de la fuente), la entidad queda sin va
 | Súper 95, Premium 97, Gasoil 50S, Gasoil 10S | $/l | precio vigente de ANCAP |
 
 Atributos: `fecha` (vigencia), `anterior_fecha`, `anterior` (precio anterior).
+
+## Supergás (módulo `supergas`, datosUruguay)
+
+| Entidad | Unidad | Atributos |
+|--|--|--|
+| `sensor.datos_uruguay_supergas_supergas` | $/kg | `fecha`, `anterior`, `anterior_fecha`, `serie`, `unidad`, `frecuencia`, `actualizado`, `fuente`, `atribucion` |
+
+## Peajes (módulo `peajes`, datosUruguay)
+
+| Entidad | Unidad | Serie |
+|--|--|--|
+| `sensor.datos_uruguay_peajes_peaje_basica` | $ | `basica` |
+| `sensor.datos_uruguay_peajes_peaje_sucive` | $ | `sucive` |
+| `sensor.datos_uruguay_peajes_peaje_telepeaje` | $ | `telepeaje` |
+
+Mismos atributos que supergás (fecha, anterior…).
+
+## Tarifas eléctricas UTE (módulo `tarifas_ute`, datosUruguay)
+
+$ / kWh, 8 series: `ute_trdh_offpeak` (TRDH fuera de punta), `ute_trdh_peak` (TRDH punta), `ute_trs_tier1/2/3` (TRS tramos), `ute_trth_flat` (TRTH plano), `ute_trth_peak` (TRTH punta), `ute_trth_valley` (TRTH valle).
+
+## Novedades (módulo `novedades`, datosUruguay)
+
+| Entidad | Estado | Atributos |
+|--|--|--|
+| `sensor.datos_uruguay_novedades_novedad_datosuruguay` | Título de la última novedad | `resumen`, `publicado`, `url`, `pagina`, `tema`, `valor`, `valor_anterior`, `cambio_pct`, `slug`, `ultimas` (lista de las 10 últimas con título/publicado/url/tema) |
+
+## Cotizaciones: compra y venta
+
+Cada moneda tiene dos entidades separadas (además de los atributos `compra`/`venta` en ambas):
+
+| Entidad | Dato |
+|--|--|
+| `sensor.datos_uruguay_cotizaciones_dolar` | Dólar venta |
+| `sensor.datos_uruguay_cotizaciones_dolar_compra` | Dólar compra |
+| `sensor.datos_uruguay_cotizaciones_euro` / `_euro_compra` | Euro venta / compra |
+| `sensor.datos_uruguay_cotizaciones_unidad_indexada` | UI venta (el BROU no publica compra de UI) |

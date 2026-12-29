@@ -237,4 +237,6 @@ class UyDatosWeather(CoordinatorEntity[UyDatosCoordinator], WeatherEntity):
             ),
             "publicado": (self._inumet().get("pronostico") or {}).get("fechaPublicacion"),
             "pronostico_diario": self._forecast_items(),
+            "fuente": "INUMET (inumet.gub.uy)",
+            "fuente_url": "https://www.inumet.gub.uy",
         }

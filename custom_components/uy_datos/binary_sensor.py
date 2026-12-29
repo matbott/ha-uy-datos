@@ -173,4 +173,6 @@ class UyDatosAfectadoBinary(CoordinatorEntity[UyDatosCoordinator], BinarySensorE
                 self.coordinator.hass.config.latitude,
                 self.coordinator.hass.config.longitude,
             ],
+            "fuente": "INUMET (inumet.gub.uy)",
+            "fuente_url": "https://www.inumet.gub.uy",
         }

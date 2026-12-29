@@ -16,6 +16,11 @@ import aiohttp
 
 from .parsers import parse_ancap_combustibles, parse_brou_cotizaciones
 from .const import (
+    DATOSUY_BASE_URL,
+    DATOSUY_ELECTRICITY,
+    DATOSUY_LPG,
+    DATOSUY_TOLL,
+    DATOSUY_UPDATES,
     ANCAP_URL,
     BOYA_URLS,
     BROU_URL,
@@ -54,6 +59,27 @@ def decode_json(text: str, source: str = "datos") -> Any:
     except (TypeError, json.JSONDecodeError) as err:
         raise UyDatosError(f"Respuesta JSON inválida de {source}") from err
 
+
+
+
+def _latest_series(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Del formato datosUruguay {data:[{date,series,value}]} devuelve la fila más
+    reciente por serie: {"supergas": {"date": ..., "value": ..., "previous": ...}}.
+    Los datos vienen del más nuevo al más antiguo.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for row in payload.get("data") or []:
+        if not isinstance(row, dict):
+            continue
+        series = str(row.get("series") or "default")
+        entry = out.setdefault(series, {"date": None, "value": None, "previous": None, "previous_date": None})
+        if entry["date"] is None:
+            entry["date"] = row.get("date")
+            entry["value"] = row.get("value")
+        elif entry["previous"] is None:
+            entry["previous"] = row.get("value")
+            entry["previous_date"] = row.get("date")
+    return out
 
 class UyDatosClient:
     """Lee las fuentes públicas sin dependencias externas más allá de aiohttp."""
@@ -192,6 +218,38 @@ class UyDatosClient:
             exists = await self._url_exists(url)
             out.append((day.strftime("%Y-%m-%d"), url if exists else None))
         return out
+
+
+    # -- datosUruguay (JSON, CC BY 4.0) -----------------------------
+    async def _datosuy(self, indicator: str, limit: int = 20) -> dict[str, Any]:
+        data = await self._get_json(f"{DATOSUY_BASE_URL}/{indicator}?limit={limit}")
+        if not isinstance(data, dict) or "data" not in data:
+            raise UyDatosError(f"Respuesta inesperada de datosUruguay/{indicator}")
+        return data
+
+    async def async_get_supergas(self) -> dict[str, Any]:
+        """Último precio del supergás (UYU/kg) — ANCAP vía datosUruguay."""
+        raw = await self._datosuy(DATOSUY_LPG, limit=5)
+        latest = _latest_series(raw)
+        return {"latest": latest, "meta": raw.get("meta") or {}}
+
+    async def async_get_peajes(self) -> dict[str, Any]:
+        """Precios de peajes vigentes (básica, SUCIVE, telepeaje) — MTOP."""
+        raw = await self._datosuy(DATOSUY_TOLL, limit=12)
+        latest = _latest_series(raw)
+        # el original completo (3 series × últimos períodos) para comparar
+        return {"latest": latest, "meta": raw.get("meta") or {}}
+
+    async def async_get_tarifas_ute(self) -> dict[str, Any]:
+        """Tarifas eléctricas residenciales UTE (UYU/kWh) por serie."""
+        raw = await self._datosuy(DATOSUY_ELECTRICITY, limit=40)
+        return {"latest": _latest_series(raw), "meta": raw.get("meta") or {}}
+
+    async def async_get_novedades(self) -> dict[str, Any]:
+        """Últimas novedades (títulos + resumen + link) de datosUruguay."""
+        raw = await self._datosuy(DATOSUY_UPDATES, limit=10)
+        rows = [r for r in (raw.get("data") or []) if isinstance(r, dict)]
+        return {"items": rows, "latest": rows[0] if rows else None, "meta": raw.get("meta") or {}}
 
     async def _url_exists(self, url: str, timeout: int = 15) -> bool:
         try:

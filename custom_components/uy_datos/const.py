@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "uy_datos"
 NAME = "Datos Uruguay"
-VERSION = "0.3.5"
+VERSION = "0.4.1"
 MANUFACTURER = "matbott & 🤖"
 
 # Módulos (se habilitan en el config flow)
@@ -14,6 +14,10 @@ MODULE_PLUVIOMETROS = "pluviometros"
 MODULE_BOYA = "boya"
 MODULE_COTIZACIONES = "cotizaciones"
 MODULE_COMBUSTIBLES = "combustibles"
+MODULE_SUPERGAS = "supergas"
+MODULE_PEAJES = "peajes"
+MODULE_TARIFAS_UTE = "tarifas_ute"
+MODULE_NOVEDADES = "novedades"
 
 ALL_MODULES = [
     MODULE_INUMET,
@@ -22,6 +26,10 @@ ALL_MODULES = [
     MODULE_BOYA,
     MODULE_COTIZACIONES,
     MODULE_COMBUSTIBLES,
+    MODULE_SUPERGAS,
+    MODULE_PEAJES,
+    MODULE_TARIFAS_UTE,
+    MODULE_NOVEDADES,
 ]
 
 # Opciones por módulo
@@ -63,3 +71,35 @@ BOYA_URLS = {
 # Cotizaciones (BROU) y combustibles (ANCAP)
 BROU_URL = "https://www.brou.com.uy/cotizaciones"
 ANCAP_URL = "https://www.ancap.com.uy/10564/5/historico-precios-combustibles.html"
+
+# datosUruguay — API pública JSON (CC BY 4.0, requiere atribución)
+DATOSUY_BASE_URL = "https://datosuruguay.com/api/v1"
+DATOSUY_LPG = "lpg-prices"
+DATOSUY_TOLL = "toll-prices"
+DATOSUY_ELECTRICITY = "electricity-tariffs"
+DATOSUY_UPDATES = "updates"
+DATOSUY_ATTRIBUTION = "Datos de datosUruguay.com"
+
+# Operador/estaciones de cada fuente (para el atributo "fuente" de cada módulo)
+SOURCE_INUMET = "INUMET (inumet.gub.uy)"
+SOURCE_PLAYAS = "Intendencia de Montevideo — PCI (pci.montevideo.gub.uy)"
+SOURCE_PLUVIOMETROS = "Intendencia de Montevideo — Datos Abiertos (ckan-data.montevideo.gub.uy)"
+SOURCE_BOYA = "Intendencia de Montevideo — Datos Abiertos (ckan-data.montevideo.gub.uy)"
+SOURCE_COTIZACIONES = "Banco República (brou.com.uy)"
+SOURCE_COMBUSTIBLES = "ANCAP (ancap.com.uy)"
+SOURCE_SUPERGAS = "datosUruguay.com (ANCAP)"
+SOURCE_PEAJES = "datosUruguay.com (MTOP)"
+SOURCE_TARIFAS_UTE = "datosUruguay.com (UTE)"
+SOURCE_NOVEDADES = "datosUruguay.com"
+SOURCE_URLS = {
+    MODULE_INUMET: "https://www.inumet.gub.uy",
+    MODULE_PLAYAS: "https://pci.montevideo.gub.uy/playas/",
+    MODULE_PLUVIOMETROS: "https://ckan-data.montevideo.gub.uy/vistas/pluviometros_dia_actual",
+    MODULE_BOYA: "https://ckan-data.montevideo.gub.uy/dataset/intendencia-montevideo-boya-meteorologica",
+    MODULE_COTIZACIONES: "https://www.brou.com.uy/cotizaciones",
+    MODULE_COMBUSTIBLES: "https://www.ancap.com.uy/10564/5/historico-precios-combustibles.html",
+    MODULE_SUPERGAS: "https://datosuruguay.com/supergas",
+    MODULE_PEAJES: "https://datosuruguay.com/peajes",
+    MODULE_TARIFAS_UTE: "https://datosuruguay.com/tarifa-electrica",
+    MODULE_NOVEDADES: "https://datosuruguay.com/actualizaciones",
+}

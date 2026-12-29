@@ -43,6 +43,10 @@ MODULE_LABELS = {
     "boya": "Boya meteorológica",
     "cotizaciones": "Cotizaciones (BROU)",
     "combustibles": "Precios de combustibles (ANCAP)",
+    "supergas": "Precio del supergás (datosUruguay)",
+    "peajes": "Precios de peajes (datosUruguay)",
+    "tarifas_ute": "Tarifas eléctricas UTE (datosUruguay)",
+    "novedades": "Novedades de datosUruguay",
 }
 
 FALLBACK_STATIONS = [{"name": "Prado", "id": 211}]

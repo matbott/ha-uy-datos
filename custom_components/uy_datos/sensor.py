@@ -16,15 +16,31 @@ from .const import (
     CONF_MODULES,
     CONF_PLAYA,
     CONF_PLUVIOMETRO,
+    DATOSUY_ATTRIBUTION,
     DOMAIN,
     MANUFACTURER,
     MODULE_BOYA,
     MODULE_COMBUSTIBLES,
     MODULE_COTIZACIONES,
     MODULE_INUMET,
+    MODULE_NOVEDADES,
+    MODULE_PEAJES,
     MODULE_PLAYAS,
     MODULE_PLUVIOMETROS,
+    MODULE_SUPERGAS,
+    MODULE_TARIFAS_UTE,
     NAME,
+    SOURCE_BOYA,
+    SOURCE_COMBUSTIBLES,
+    SOURCE_COTIZACIONES,
+    SOURCE_INUMET,
+    SOURCE_NOVEDADES,
+    SOURCE_PEAJES,
+    SOURCE_PLAYAS,
+    SOURCE_PLUVIOMETROS,
+    SOURCE_SUPERGAS,
+    SOURCE_TARIFAS_UTE,
+    SOURCE_URLS,
     VERSION,
 )
 from .coordinator import UyDatosCoordinator
@@ -32,6 +48,20 @@ from .coordinator import UyDatosCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 INUMET_CURRENCY = "UYU"
+
+
+SOURCE_BY_MODULE = {
+    MODULE_INUMET: SOURCE_INUMET,
+    MODULE_PLAYAS: SOURCE_PLAYAS,
+    MODULE_PLUVIOMETROS: SOURCE_PLUVIOMETROS,
+    MODULE_BOYA: SOURCE_BOYA,
+    MODULE_COTIZACIONES: SOURCE_COTIZACIONES,
+    MODULE_COMBUSTIBLES: SOURCE_COMBUSTIBLES,
+    MODULE_SUPERGAS: SOURCE_SUPERGAS,
+    MODULE_PEAJES: SOURCE_PEAJES,
+    MODULE_TARIFAS_UTE: SOURCE_TARIFAS_UTE,
+    MODULE_NOVEDADES: SOURCE_NOVEDADES,
+}
 
 
 def _f(value) -> float | None:
@@ -83,6 +113,22 @@ class UyDatosSensor(CoordinatorEntity[UyDatosCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         return super().available and self.native_value is not None
+
+    @property
+    def _own_attributes(self):
+        """Atributos específicos de cada subclase (se sobreescribe)."""
+        return {}
+
+    @property
+    def extra_state_attributes(self):
+        """Atributos propios + fuente de cada módulo (atribución)."""
+        attrs = dict(self._own_attributes or {})
+        if self._module:
+            attrs["fuente"] = SOURCE_BY_MODULE.get(self._module)
+            attrs["fuente_url"] = SOURCE_URLS.get(self._module)
+        if self._module in (MODULE_SUPERGAS, MODULE_PEAJES, MODULE_TARIFAS_UTE, MODULE_NOVEDADES):
+            attrs["atribucion"] = DATOSUY_ATTRIBUTION
+        return attrs
 
     @property
     def native_value(self):
@@ -158,7 +204,7 @@ class InumetSensor(UyDatosSensor):
         return value
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         station = _inumet_station(self.coordinator, self._entry)
         serie = _inumet_serie(self.coordinator, self._entry)
         attrs = {"estacion_id": (station or {}).get("id")}
@@ -217,7 +263,7 @@ class PronosticoSensor(UyDatosSensor):
         return today.get(self._field)
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         today = self._today()
         if not today:
             return None
@@ -264,7 +310,7 @@ class PlayaSensor(UyDatosSensor):
         return "no_apta" if health == "true" else "apta"
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         casilla = self._casilla()
         if not casilla:
             return None
@@ -330,7 +376,7 @@ class PlayaDetalleSensor(UyDatosSensor):
         return f"No apta · {causa} · bandera {color}" if causa else f"No apta · bandera {color}"
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         c = self._casilla()
         if not c:
             return None
@@ -385,7 +431,7 @@ class PluviometroSensor(UyDatosSensor):
         return round(total, 2)
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         rows = self._rows()
         if not rows:
             return None
@@ -433,9 +479,9 @@ class BoyaSensor(UyDatosSensor):
 
 
 class CotizacionSensor(UyDatosSensor):
-    """Compra y venta de una moneda según el BROU."""
+    """Compra o venta de una moneda según el BROU."""
 
-    def __init__(self, coordinator, entry, key: str, name: str, moneda: str):
+    def __init__(self, coordinator, entry, key: str, name: str, moneda: str, field: str = "venta"):
         super().__init__(
             coordinator,
             entry,
@@ -444,10 +490,11 @@ class CotizacionSensor(UyDatosSensor):
             MODULE_COTIZACIONES,
             unit="UYU",
             device_class=SensorDeviceClass.MONETARY,
-            icon="mdi:cash",
+            icon="mdi:cash" if field == "venta" else "mdi:cash-arrow-left",
             state_class=None,
         )
         self._moneda = moneda
+        self._field = field
 
     def _data(self) -> dict | None:
         cot = (self.coordinator.data or {}).get("cotizaciones") or {}
@@ -456,10 +503,10 @@ class CotizacionSensor(UyDatosSensor):
     @property
     def native_value(self):
         data = self._data()
-        return data.get("venta") if data else None
+        return data.get(self._field) if data else None
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         data = self._data()
         if not data:
             return None
@@ -492,7 +539,7 @@ class CombustibleSensor(UyDatosSensor):
         return vigente.get(self._producto)
 
     @property
-    def extra_state_attributes(self):
+    def _own_attributes(self):
         data = self._entry_data
         vigente = data.get("vigente") or {}
         anterior = data.get("anterior") or {}
@@ -500,6 +547,117 @@ class CombustibleSensor(UyDatosSensor):
             "fecha": vigente.get("fecha"),
             "anterior_fecha": anterior.get("fecha"),
             "anterior": anterior.get(self._producto),
+        }
+
+
+class DatoUySensor(UyDatosSensor):
+    """Precio/tarifa de una serie de datosUruguay (supergás, peajes, UTE)."""
+
+    def __init__(
+        self,
+        coordinator,
+        entry,
+        key: str,
+        name: str,
+        module: str,
+        bucket: str,
+        series: str,
+        unit: str,
+        icon: str,
+    ):
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            module,
+            unit=unit,
+            icon=icon,
+            state_class=None,
+        )
+        self._bucket = bucket
+        self._series = series
+
+    def _row(self) -> dict | None:
+        bucket = (self.coordinator.data or {}).get(self._bucket) or {}
+        latest = bucket.get("latest") or {}
+        row = latest.get(self._series)
+        return row if isinstance(row, dict) else None
+
+    @property
+    def native_value(self):
+        row = self._row()
+        return _f(row.get("value")) if row else None
+
+    @property
+    def _own_attributes(self):
+        row = self._row()
+        if not row:
+            return None
+        bucket = (self.coordinator.data or {}).get(self._bucket) or {}
+        meta = bucket.get("meta") or {}
+        attrs = {
+            "fecha": row.get("date"),
+            "anterior": row.get("previous"),
+            "anterior_fecha": row.get("previous_date"),
+            "serie": self._series,
+            "unidad": meta.get("unit"),
+            "frecuencia": meta.get("frequency"),
+            "actualizado": meta.get("last_updated"),
+        }
+        return attrs
+
+
+class NovedadSensor(UyDatosSensor):
+    """Última novedad publicada por datosUruguay (título en el estado)."""
+
+    def __init__(self, coordinator, entry, key: str, name: str):
+        super().__init__(
+            coordinator,
+            entry,
+            key,
+            name,
+            MODULE_NOVEDADES,
+            icon="mdi:newspaper-variant-outline",
+            state_class=None,
+        )
+
+    def _novedad(self) -> dict | None:
+        return ((self.coordinator.data or {}).get("novedades") or {}).get("latest")
+
+    @property
+    def native_value(self):
+        nov = self._novedad()
+        if not nov:
+            return None
+        return nov.get("title")
+
+    @property
+    def _own_attributes(self):
+        nov = self._novedad()
+        if not nov:
+            return None
+        items = ((self.coordinator.data or {}).get("novedades") or {}).get("items") or []
+        return {
+            "resumen": nov.get("summary"),
+            "publicado": nov.get("published_at"),
+            "url": nov.get("url"),
+            "pagina": nov.get("page_url"),
+            "tema": nov.get("topic"),
+            "valor": nov.get("value"),
+            "valor_anterior": nov.get("previous_value"),
+            "cambio_pct": nov.get("change_pct"),
+            "slug": nov.get("slug"),
+            # últimas novedades para automatizaciones / feed
+            "ultimas": [
+                {
+                    "titulo": it.get("title"),
+                    "publicado": it.get("published_at"),
+                    "url": it.get("url"),
+                    "tema": it.get("topic"),
+                }
+                for it in items[:10]
+            ],
         }
 
 
@@ -588,9 +746,12 @@ async def async_setup_entry(
 
     if MODULE_COTIZACIONES in modules:
         entities += [
-            CotizacionSensor(coordinator, entry, "dolar", "Dólar", "Dólar"),
-            CotizacionSensor(coordinator, entry, "euro", "Euro", "Euro"),
-            CotizacionSensor(coordinator, entry, "ui", "Unidad Indexada", "Unidad Indexada"),
+            # venta (entidad histórica) + compra, separadas
+            CotizacionSensor(coordinator, entry, "dolar", "Dólar", "Dólar", "venta"),
+            CotizacionSensor(coordinator, entry, "dolar_compra", "Dólar compra", "Dólar", "compra"),
+            CotizacionSensor(coordinator, entry, "euro", "Euro", "Euro", "venta"),
+            CotizacionSensor(coordinator, entry, "euro_compra", "Euro compra", "Euro", "compra"),
+            CotizacionSensor(coordinator, entry, "ui", "Unidad Indexada", "Unidad Indexada", "venta"),
         ]
 
     if MODULE_COMBUSTIBLES in modules:
@@ -600,5 +761,47 @@ async def async_setup_entry(
             CombustibleSensor(coordinator, entry, "gasoil50", "Gasoil 50S", "Gasoil 50S"),
             CombustibleSensor(coordinator, entry, "gasoil10", "Gasoil 10S", "Gasoil 10S"),
         ]
+
+    if MODULE_SUPERGAS in modules:
+        entities.append(
+            DatoUySensor(
+                coordinator, entry, "supergas", "Supergás", MODULE_SUPERGAS, "supergas",
+                "supergas", unit="$/kg", icon="mdi:gas-cylinder",
+            )
+        )
+
+    if MODULE_PEAJES in modules:
+        for key, name, series, icon in (
+            ("peaje_basica", "Peaje básica", "basica", "mdi:boom-gate"),
+            ("peaje_sucive", "Peaje SUCIVE", "sucive", "mdi:boom-gate"),
+            ("peaje_telepeaje", "Peaje telepeaje", "telepeaje", "mdi:boom-gate"),
+        ):
+            entities.append(
+                DatoUySensor(
+                    coordinator, entry, key, name, MODULE_PEAJES, "peajes",
+                    series, unit="$", icon=icon,
+                )
+            )
+
+    if MODULE_TARIFAS_UTE in modules:
+        for key, name, series in (
+            ("ute_trdh_offpeak", "UTE TRDH fuera de punta", "trdh_offpeak"),
+            ("ute_trdh_peak", "UTE TRDH punta", "trdh_peak"),
+            ("ute_trs_tier1", "UTE TRS tramo 1", "trs_tier1"),
+            ("ute_trs_tier2", "UTE TRS tramo 2", "trs_tier2"),
+            ("ute_trs_tier3", "UTE TRS tramo 3", "trs_tier3"),
+            ("ute_trth_flat", "UTE TRTH plano", "trth_flat"),
+            ("ute_trth_peak", "UTE TRTH punta", "trth_peak"),
+            ("ute_trth_valley", "UTE TRTH valle", "trth_valley"),
+        ):
+            entities.append(
+                DatoUySensor(
+                    coordinator, entry, key, name, MODULE_TARIFAS_UTE, "tarifas_ute",
+                    series, unit="$/kWh", icon="mdi:lightning-bolt",
+                )
+            )
+
+    if MODULE_NOVEDADES in modules:
+        entities.append(NovedadSensor(coordinator, entry, "novedad", "Novedad datosUruguay"))
 
     async_add_entities(entities)

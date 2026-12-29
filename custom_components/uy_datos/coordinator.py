@@ -19,8 +19,12 @@ from .const import (
     MODULE_COMBUSTIBLES,
     MODULE_COTIZACIONES,
     MODULE_INUMET,
+    MODULE_NOVEDADES,
+    MODULE_PEAJES,
     MODULE_PLAYAS,
     MODULE_PLUVIOMETROS,
+    MODULE_SUPERGAS,
+    MODULE_TARIFAS_UTE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -113,8 +117,51 @@ class UyDatosCoordinator(DataUpdateCoordinator):
             except UyDatosError as err:
                 errors[MODULE_COMBUSTIBLES] = str(err)
 
+        if MODULE_SUPERGAS in modules:
+            attempted += 1
+            try:
+                data["supergas"] = await self.client.async_get_supergas()
+            except UyDatosError as err:
+                errors[MODULE_SUPERGAS] = str(err)
+
+        if MODULE_PEAJES in modules:
+            attempted += 1
+            try:
+                data["peajes"] = await self.client.async_get_peajes()
+            except UyDatosError as err:
+                errors[MODULE_PEAJES] = str(err)
+
+        if MODULE_TARIFAS_UTE in modules:
+            attempted += 1
+            try:
+                data["tarifas_ute"] = await self.client.async_get_tarifas_ute()
+            except UyDatosError as err:
+                errors[MODULE_TARIFAS_UTE] = str(err)
+
+        if MODULE_NOVEDADES in modules:
+            attempted += 1
+            try:
+                data["novedades"] = await self.client.async_get_novedades()
+            except UyDatosError as err:
+                errors[MODULE_NOVEDADES] = str(err)
+
         self.module_errors = errors
-        fetched = [k for k in ("inumet", "playas", "pluviometros", "boya", "cotizaciones", "combustibles") if k in data]
+        fetched = [
+            k
+            for k in (
+                "inumet",
+                "playas",
+                "pluviometros",
+                "boya",
+                "cotizaciones",
+                "combustibles",
+                "supergas",
+                "peajes",
+                "tarifas_ute",
+                "novedades",
+            )
+            if k in data
+        ]
         if attempted and not fetched:
             raise UpdateFailed("; ".join(f"{k}: {v}" for k, v in errors.items()))
         return data
