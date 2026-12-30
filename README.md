@@ -19,10 +19,12 @@ Integración personalizada que reúne **datos públicos de Uruguay** en un solo 
 
 ## Instalación
 
-### HACS (repositorio personalizado)
-1. HACS → Integraciones → ⋯ → **Repositorios personalizados**.
-2. URL: `https://github.com/matbott/ha-uy-datos` → categoría **Integración**.
-3. Instalar y reiniciar Home Assistant.
+### HACS (recomendado)
+1. HACS → Integraciones → **Explorar y descargar**.
+2. Buscá **Datos Uruguay** y abrilo.
+3. **Descargar** y reiniciar Home Assistant.
+
+> Si tu versión de HACS aún no lo muestra en la lista: HACS → Integraciones → ⋯ → **Repositorios personalizados** → `https://github.com/matbott/ha-uy-datos` (categoría **Integración**) y luego instalalo.
 
 ### Manual
 Copiá `custom_components/uy_datos` a `<config>/custom_components/uy_datos` y reiniciá.
